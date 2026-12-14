@@ -141,6 +141,7 @@
   <button data-v="sejour">Vue depuis le séjour</button>
   <button id="bCotes" class="on">Cotes</button>
   <button id="bMurs">Murs transparents</button>
+  <button id="bFai">Faïence : brique</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -1054,6 +1055,75 @@ vasque('z',7.52,8.32,-7.75,-8.21,0,FURN_R,-1);
   rb(x-0.22,x+0.22,y+0.40,y+0.80,2.24,2.40,FM.cer,P,0.03); }
 
 // =====================================================================
+// FAÏENCE DES SALLES D'EAU / SALLE DE BAINS — bouton « Faïence », ?faience=
+// Toute hauteur dans la zone douche / baignoire, 1,20 m ailleurs (crédence vasque incluse), sol carrelé assorti.
+// =====================================================================
+const FAIENCE_P = {
+  brique:       {name:'Brique · noir · gris · blanc', grout:'#8d8780', rough:0.45},
+  blanc:        {name:'Blanc mat',                    grout:'#cfccc6', rough:0.8},
+  gris:         {name:'Gris béton anthracite',        grout:'#4a4c4f', rough:0.7},
+  'noir-blanc': {name:'Noir mat & blanc',             grout:'#9a9a9a', rough:0.6},
+  sable:        {name:'Sable / beige',                grout:'#c9bda9', rough:0.75},
+};
+const FAIENCE_IDS = Object.keys(FAIENCE_P);
+function faienceCanvas(id, floor){          // carreaux 30 × 60 posés en quinconce (sol : 60 × 60), joints fins ; texture = 1,20 × 1,20 m
+  const S=1024, c=cv(S), g=c.getContext('2d'), R=rng(4177), P=FAIENCE_P[id], px=S/1.2, J=Math.max(2, 0.003*px);
+  g.fillStyle=P.grout; g.fillRect(0,0,S,S);
+  const mix=[['#a8503a',38],['#1d1d1f',20],['#8b8e92',22],['#f1efea',20]];
+  const pick=()=>{ let t=R()*100; for (const [col,w] of mix){ if ((t-=w)<0) return col; } return mix[0][0]; };
+  const shade=(hex,k)=>{ const n=parseInt(hex.slice(1),16); return rgb([(n>>16)&255,(n>>8)&255,n&255],k); };
+  const tw = floor ? 0.6 : 0.6, th = floor ? 0.6 : 0.3, rows=Math.round(1.2/th), cols=Math.round(1.2/tw);
+  for (let r=0;r<rows;r++){ const off = (!floor && r%2) ? -0.5 : 0;
+    for (let i=-1;i<=cols;i++){ const x=(i+off)*tw, y=r*th; let col, k=(R()-0.5)*8;
+      if (id==='brique') col=pick();
+      else if (id==='blanc') col='#f3f2ee';
+      else if (id==='gris'){ col = R()<0.5 ? '#4b4e52' : '#5a5d61'; k=(R()-0.5)*14; }
+      else if (id==='noir-blanc') col = ((r+i)%2===0 ? '#f1efea' : '#1d1d1f');
+      else col = R()<0.5 ? '#dcc9a8' : '#d2bd99';
+      g.fillStyle=shade(col,k); g.fillRect(x*px+J/2, y*px+J/2, tw*px-J, th*px-J);
+      if (id==='gris') dotsRect(g,R,x*px,y*px,tw*px,th*px,1400,0.6,1.6,['#3c3f42','#6e7175'],0.3);
+    } }
+  return c; }
+const FAI_W = {}, FAI_F = {};
+for (const id of FAIENCE_IDS){ FAI_W[id]=new THREE.MeshStandardMaterial({roughness:FAIENCE_P[id].rough}); FAI_F[id]=new THREE.MeshStandardMaterial({roughness:Math.min(0.9,FAIENCE_P[id].rough+0.1)}); }
+let FAIENCE_ID='brique', faiReady=false;
+const FAI_G = {rdc:new THREE.Group(), et:new THREE.Group()}; HG.rdc.add(FAI_G.rdc); HG.et.add(FAI_G.et);
+const FAI_WALLS=[], FAI_FLOORS=[];
+// panneau vertical : ax='x' → mur parallèle à x (z=t), ax='z' → mur parallèle à z (x=t) ; t = face côté pièce
+function faiWall(ax,a0,a1,t,y0,y1,par){
+  if (a1-a0<0.01 || y1-y0<0.01) return;
+  const w=a1-a0, h=y1-y0, geo=new THREE.PlaneGeometry(w,h), uv=geo.attributes.uv;
+  for (let i=0;i<uv.count;i++) uv.setXY(i, uv.getX(i)*w/1.2 + a0/1.2, uv.getY(i)*h/1.2 + y0/1.2);
+  const m=new THREE.Mesh(geo, FAI_W.brique); m.receiveShadow=true; FAI_WALLS.push(m);
+  if (ax==='x'){ m.position.set((a0+a1)/2,(y0+y1)/2,t); } else { m.rotation.y=Math.PI/2; m.position.set(t,(y0+y1)/2,(a0+a1)/2); }
+  par.add(m); }
+function faiFloor(x0,x1,z0,z1,y,par){ const m=hPlane(x0,x1,z0,z1,y,FAI_F.brique,par,1.2); FAI_FLOORS.push(m); }
+for (const m of Object.values(FAI_W)) m.side=THREE.DoubleSide;
+{ const E=0.006, H12=1.20, TOP=YC1-0.01;
+  const P=FAI_G.rdc;
+  // RDC salle d'eau (x -10,72…-7,75 ; z 7,32…8,52) : douche contre le pignon ouest (x -10,72…-9,82)
+  faiWall('z',7.32,8.52,-10.72+E,0,TOP,P);                                            // pignon ouest, douche : toute hauteur
+  faiWall('x',-10.72,-9.82,7.32+E,0,TOP,P); faiWall('x',-9.82,-9.35,7.32+E,0,H12,P); faiWall('x',-8.55,-7.75,7.32+E,0,H12,P);   // cloison nord, porte -9,35…-8,55
+  faiWall('x',-10.72,-9.61,8.52-E,0,TOP,P); faiWall('x',-9.61,-9.01,8.52-E,0,1.40,P); faiWall('x',-9.61,-9.82,8.52-E,2.15,TOP,P);
+  faiWall('x',-9.01,-7.75,8.52-E,0,H12,P);                                            // mur sud, fenêtre -9,61…-9,01 (1,40 → 2,15)
+  faiWall('z',7.32,8.52,-7.75-E,0,H12,P);                                             // mur est, crédence vasque
+  faiFloor(-10.72,-7.75,7.32,8.52,0.004,P); }
+{ const E=0.006, H12=YF+1.20, TOP=YC2-0.01, P=FAI_G.et;
+  // étage salle de bains (x -2,77…0 ; z 0…2,41) : baignoire dans l'angle nord-est (x -1,72…0 ; z 0…0,72)
+  faiWall('x',-2.77,-2.09,E,YF,H12,P); faiWall('x',-2.09,-1.72,E,YF,YF+1.20,P);
+  faiWall('x',-1.72,-1.49,E,YF,YF+1.20,P); faiWall('x',-1.72,-1.49,E,YF+2.15,TOP,P);    // fenêtre -2,09…-1,49 (1,20 → 2,15)
+  faiWall('x',-1.49,0,E,YF,TOP,P);                                                    // mur nord derrière la baignoire : toute hauteur
+  faiWall('z',0,0.72,-E,YF,TOP,P); faiWall('z',0.72,2.41,-E,YF,H12,P);                 // mur est : baignoire puis crédence vasque
+  faiWall('z',0,2.41,-2.77+E,YF,H12,P);                                               // cloison ouest
+  faiWall('x',-2.77,-1.96,2.41-E,YF,H12,P); faiWall('x',-1.18,0,2.41-E,YF,H12,P);      // cloison sud, de part et d'autre de la porte
+  faiFloor(-2.77,0,0,2.41,YF+0.007,P); }
+function setFaience(id){
+  id=(id||'').toLowerCase(); if (!FAIENCE_P[id]) id='brique'; FAIENCE_ID=id;
+  if (!faiReady){ faiReady=true; for (const k of FAIENCE_IDS){ FAI_W[k].map=toTex(faienceCanvas(k,false)); FAI_F[k].map=toTex(faienceCanvas(k,true)); } }
+  for (const m of FAI_WALLS) m.material=FAI_W[id]; for (const m of FAI_FLOORS) m.material=FAI_F[id];
+  const b=document.getElementById('bFai'); if (b) b.textContent='Faïence : '+FAIENCE_P[id].name;
+  setParam('faience', id==='brique' ? null : id); }
+// =====================================================================
 // Modes, vues, interface
 // =====================================================================
 const VIEWS = {
@@ -1075,10 +1145,13 @@ const VIEWS = {
   chambre3: {pos:V3(-3.0, YF+8.2, 2.0), tgt:V3(-2.3, YF, 5.2), fov:50, house:true, et:true, roof:false},
   'sdb-etage': {pos:V3(-1.7, YF+8.4, 3.7), tgt:V3(-1.4, YF, 1.2), fov:50, house:true, et:true, roof:false},
   cloture:  {pos:V3(13, 19, 32), tgt:V3(-6.0, 0.7, 3.2), fov:48, house:true, et:true, roof:true},
+  // vues rapprochées faïence
+  sde:        {pos:V3(-8.05, 1.95, 7.62), tgt:V3(-10.6, 1.05, 8.05), fov:62, house:true, et:false, roof:false},
+  'sdb-detail': {pos:V3(-2.55, YF+2.25, 2.25), tgt:V3(-0.6, YF+1.0, 0.2), fov:58, house:true, et:true, roof:false},
 };
 const VUE_ALIAS = {cuisine:'ensemble', dessus:'dessus', ensemble:'ensemble', terrain:'terrain', maison:'maison', rdc:'rdc', salon:'salon', sejour:'salon', etage:'etage', 'étage':'etage',
   entree:'entree', 'entrée':'entree', suite:'suite', garage:'garage', voitures:'voitures', parking:'voitures', chambre1:'chambre1', chambre2:'chambre2', chambre3:'chambre3', 'sdb-etage':'sdb-etage', sdb:'sdb-etage',
-  cloture:'cloture', 'clôture':'cloture', palissade:'cloture', muret:'cloture'};
+  cloture:'cloture', 'clôture':'cloture', palissade:'cloture', muret:'cloture', sde:'sde', 'salle-eau':'sde', 'sdb-detail':'sdb-detail'};
 const selV = document.getElementById('selV');
 let HOUSEON = false, SHOW_ET = true, SHOW_ROOF = true, COTES = true, MEUBLES = new URLSearchParams(location.search).get('meubles')!=='0';
 function legendUpdate(){
@@ -1191,6 +1264,7 @@ function openPal(open){ pal.hidden=!open; bPal.classList.toggle('on', open);
   if (open){ buildThumbs(); if (window.innerWidth < 760) document.getElementById('legend').open=false; fitPal(); } }
 bPal.addEventListener('click', ()=>openPal(pal.hidden));
 document.getElementById('palX').addEventListener('click', ()=>openPal(false));
+document.getElementById('bFai').addEventListener('click', ()=>setFaience(FAIENCE_IDS[(FAIENCE_IDS.indexOf(FAIENCE_ID)+1)%FAIENCE_IDS.length]));
 window.addEventListener('resize', fitPal);
 const bC = document.getElementById('bCotes');
 bC.addEventListener('click', ()=>{ COTES = !COTES; bC.classList.toggle('on', COTES); applyVis(); });
@@ -1210,6 +1284,7 @@ if (params.get('legend') === '0') document.getElementById('legend').open = false
 // Les anciens paramètres cuisine sont ignorés : une seule implantation et finition.
 setSol((params.get('sol')||'actuel').toLowerCase());
 setSolSuite((params.get('solsuite')||'gris-fonce').toLowerCase());
+setFaience(params.get('faience'));
 if (params.get('palette')==='1') openPal(true);
 { const vq = VUE_ALIAS[(params.get('vue')||'').toLowerCase()];
   setView(vq || (location.hash||'#ensemble').slice(1), true); }
