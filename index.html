@@ -1104,7 +1104,7 @@ for (const m of Object.values(FAI_W)) m.side=THREE.DoubleSide;
   // RDC salle d'eau (x -10,72…-7,75 ; z 7,32…8,52) : douche contre le pignon ouest (x -10,72…-9,82)
   faiWall('z',7.32,8.52,-10.72+E,0,TOP,P);                                            // pignon ouest, douche : toute hauteur
   faiWall('x',-10.72,-9.82,7.32+E,0,TOP,P); faiWall('x',-9.82,-9.35,7.32+E,0,H12,P); faiWall('x',-8.55,-7.75,7.32+E,0,H12,P);   // cloison nord, porte -9,35…-8,55
-  faiWall('x',-10.72,-9.61,8.52-E,0,TOP,P); faiWall('x',-9.61,-9.01,8.52-E,0,1.40,P); faiWall('x',-9.61,-9.82,8.52-E,2.15,TOP,P);
+  faiWall('x',-10.72,-9.61,8.52-E,0,TOP,P); faiWall('x',-9.61,-9.01,8.52-E,0,1.40,P); faiWall('x',-9.82,-9.61,8.52-E,2.15,TOP,P);
   faiWall('x',-9.01,-7.75,8.52-E,0,H12,P);                                            // mur sud, fenêtre -9,61…-9,01 (1,40 → 2,15)
   faiWall('z',7.32,8.52,-7.75-E,0,H12,P);                                             // mur est, crédence vasque
   faiFloor(-10.72,-7.75,7.32,8.52,0.004,P); }
@@ -1118,8 +1118,8 @@ for (const m of Object.values(FAI_W)) m.side=THREE.DoubleSide;
   faiWall('x',-2.77,-1.96,2.41-E,YF,H12,P); faiWall('x',-1.18,0,2.41-E,YF,H12,P);      // cloison sud, de part et d'autre de la porte
   faiFloor(-2.77,0,0,2.41,YF+0.007,P); }
 function setFaience(id){
-  id=(id||'').toLowerCase(); if (!FAIENCE_P[id]) id='brique'; FAIENCE_ID=id;
-  if (!faiReady){ faiReady=true; for (const k of FAIENCE_IDS){ FAI_W[k].map=toTex(faienceCanvas(k,false)); FAI_F[k].map=toTex(faienceCanvas(k,true)); } }
+  id=(id||'').toLowerCase(); if (!Object.hasOwn(FAIENCE_P, id)) id='brique'; FAIENCE_ID=id;
+  if (!FAI_W[id].map){ FAI_W[id].map=toTex(faienceCanvas(id,false)); FAI_F[id].map=toTex(faienceCanvas(id,true)); }   // textures générées à la demande, gardées en cache par palette
   for (const m of FAI_WALLS) m.material=FAI_W[id]; for (const m of FAI_FLOORS) m.material=FAI_F[id];
   const b=document.getElementById('bFai'); if (b) b.textContent='Faïence : '+FAIENCE_P[id].name;
   setParam('faience', id==='brique' ? null : id); }
